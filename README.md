@@ -21,15 +21,35 @@ DWARF debug info and BTF are disabled to reduce runner disk usage.
 The workflow runs on GitHub's native `ubuntu-24.04-arm` runner and verifies
 the signature of the Arch Linux ARM build environment. It uses LLVM,
 Rust 1.99.1, and the corrected bindgen bundled with Aurora. A separate
-build-log artifact is available if the packaging step fails.
+build-log artifact is available if the packaging step fails. During dependency
+downloads inside Docker, pacman skips its Landlock filesystem restrictions
+to accommodate the runner. Package signature verification remains enabled.
 
 ### Build outputs
 
-- `linux-aurora-7.3.6-1-aarch64.pkg.tar.zst` contains the kernel, modules,
-  and Apple DTBs, including `t8112-j413.dtb` for the M2 MacBook Air.
-- `linux-aurora-headers-7.3.6-1-aarch64.pkg.tar.zst` contains the matching
+- `linux-aurora-7.3.6-2-aarch64.pkg.tar.zst` contains the kernel, modules,
+  and all 138 Apple DTBs listed in the patched Aurora source.
+- `APPLE-DTBS.txt` lists every DTB verified inside the kernel package.
+- `linux-aurora-headers-7.3.6-2-aarch64.pkg.tar.zst` contains the matching
   build headers and tools.
-- `SHA256SUMS` covers both packages.
+- `SHA256SUMS` covers both packages and the DTB list.
+
+## Device coverage
+
+One kernel package contains the board files and drivers for Aurora's Apple
+Silicon targets. The board list includes every Apple DTB name in
+[Asahi Linux 7.3.6-1](https://github.com/AsahiLinux/linux/blob/asahi-7.3.6-1/arch/arm64/boot/dts/apple/Makefile)
+plus 18 Aurora entries, including firmware-specific variants and experimental
+boards. The 138 entries include variants and older Apple platforms.
+See [Asahi's feature matrix](https://asahilinux.org/docs/platform/feature-support/overview/)
+and the [Aurora release notes](https://github.com/omacom/linux-aurora/releases)
+for model, firmware and userspace requirements. The board-list check verifies
+packaging coverage. Boot and individual hardware features require on-device
+verification.
+
+The build also checks that every enabled setting in Aurora's Apple config
+survives Kconfig resolution. The Arch configuration enables the EDAC core
+so Aurora's Apple SoC error-reporting driver is built as a module.
 
 ## Install alongside the Asahi kernel
 
@@ -43,8 +63,8 @@ From the extracted artifact directory:
 
 ```bash
 sha256sum -c SHA256SUMS
-sudo pacman -U ./linux-aurora-7.3.6-1-aarch64.pkg.tar.zst \
-  ./linux-aurora-headers-7.3.6-1-aarch64.pkg.tar.zst
+sudo pacman -U ./linux-aurora-7.3.6-2-aarch64.pkg.tar.zst \
+  ./linux-aurora-headers-7.3.6-2-aarch64.pkg.tar.zst
 ```
 
 On standard mkinitcpio setups, the pacman hook generates the Aurora initramfs
@@ -57,7 +77,7 @@ setup, regenerate its menu after installation:
 sudo grub-mkconfig -o /boot/grub/grub.cfg
 ```
 
-Select the Aurora entry and check `uname -r` for `7.3.6-1-aurora-ARCH`.
+Select the Aurora entry and check `uname -r` for `7.3.6-2-aurora-ARCH`.
 If it fails to start, select your previous kernel from the boot menu.
 Once booted into that kernel, you can remove the Aurora packages with
 `sudo pacman -R linux-aurora linux-aurora-headers` and regenerate the GRUB menu.
