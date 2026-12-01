@@ -18,11 +18,15 @@ test "${#headers[@]}" = 1
 bsdtar -tf "${kernel[0]}" > /work/kernel-files
 bsdtar -tf "${headers[0]}" > /work/headers-files
 
-module_dir=usr/lib/modules/7.3.6-1-aurora-ARCH
-grep -Fx "$module_dir/vmlinuz" /work/kernel-files
-grep -Fx "$module_dir/dtbs/t8112-j413.dtb" /work/kernel-files
+kernel_image=$(grep -E '^usr/lib/modules/7\.3\.6-[0-9]+-aurora-ARCH/vmlinuz$' /work/kernel-files)
+module_dir=${kernel_image%/vmlinuz}
+awk -v prefix="$module_dir/dtbs/" '
+  index($0, prefix) == 1 && /\.dtb$/ { print substr($0, length(prefix) + 1) }
+' /work/kernel-files | LC_ALL=C sort > /work/apple-dtbs.txt
+diff -u /kit/ci/apple-dtbs.txt /work/apple-dtbs.txt
+install -m644 /work/apple-dtbs.txt APPLE-DTBS.txt
 grep -E "^$module_dir/kernel/.*/aurora\.ko(\.(zst|xz|gz))?$" /work/kernel-files
 grep -Fx "$module_dir/build/Module.symvers" /work/headers-files
 grep -Fx "$module_dir/build/Makefile" /work/headers-files
 
-sha256sum "${kernel[0]}" "${headers[0]}" > SHA256SUMS
+sha256sum "${kernel[0]}" "${headers[0]}" APPLE-DTBS.txt > SHA256SUMS
