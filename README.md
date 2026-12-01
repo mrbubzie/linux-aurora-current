@@ -27,10 +27,10 @@ to accommodate the runner. Package signature verification remains enabled.
 
 ### Build outputs
 
-- `linux-aurora-7.3.6-2-aarch64.pkg.tar.zst` contains the kernel, modules,
+- `linux-aurora-7.3.6-3-aarch64.pkg.tar.zst` contains the kernel, modules,
   and all 138 Apple DTBs listed in the patched Aurora source.
 - `APPLE-DTBS.txt` lists every DTB verified inside the kernel package.
-- `linux-aurora-headers-7.3.6-2-aarch64.pkg.tar.zst` contains the matching
+- `linux-aurora-headers-7.3.6-3-aarch64.pkg.tar.zst` contains the matching
   build headers and tools.
 - `SHA256SUMS` covers both packages and the DTB list.
 
@@ -63,8 +63,8 @@ From the extracted artifact directory:
 
 ```bash
 sha256sum -c SHA256SUMS
-sudo pacman -U ./linux-aurora-7.3.6-2-aarch64.pkg.tar.zst \
-  ./linux-aurora-headers-7.3.6-2-aarch64.pkg.tar.zst
+sudo pacman -U ./linux-aurora-7.3.6-3-aarch64.pkg.tar.zst \
+  ./linux-aurora-headers-7.3.6-3-aarch64.pkg.tar.zst
 ```
 
 On standard mkinitcpio setups, the pacman hook generates the Aurora initramfs
@@ -77,7 +77,7 @@ setup, regenerate its menu after installation:
 sudo grub-mkconfig -o /boot/grub/grub.cfg
 ```
 
-Select the Aurora entry and check `uname -r` for `7.3.6-2-aurora-ARCH`.
+Select the Aurora entry and check `uname -r` for `7.3.6-3-aurora-ARCH`.
 If it fails to start, select your previous kernel from the boot menu.
 Once booted into that kernel, you can remove the Aurora packages with
 `sudo pacman -R linux-aurora linux-aurora-headers` and regenerate the GRUB menu.
@@ -97,5 +97,6 @@ side. Conflicts were resolved in both Apple-specific code and shared
 subsystems. The patch applies cleanly to the downloaded Omacom archive,
 and Kbuild reports version 7.3.6. Local ARM64 cross-checks compiled the
 Apple device trees and affected C files, and linked the Aurora GPU, Apple
-SEP and T8152 audio driver objects. The native package build and a hardware
+SEP and T8152 audio driver objects. The five Apple AOP sensor drivers also
+passed a local ARM64 compile after updating the motion driver’s IRQ binding. The native package build and a hardware
 boot still require verification.
