@@ -1,8 +1,8 @@
 # Based on Asahi Alarm's linux-asahi PKGBUILD by Jos Dehaes and Matthias Kurz.
 pkgbase=linux-aurora
 pkgname=(linux-aurora linux-aurora-headers)
-pkgver=7.3.6
-pkgrel=3
+pkgver=7.3.7
+pkgrel=1
 pkgdesc='Aurora kernel for Apple Silicon Asahi Arch Linux ARM'
 arch=(aarch64)
 url='https://github.com/omacom/linux-aurora'
@@ -13,13 +13,13 @@ _commit=c27570ea293657ea08f13ccb2ceac94fd3ade6bb
 _srcname="linux-aurora-$_commit"
 source=(
   "$_srcname.tar.gz::https://codeload.github.com/omacom/linux-aurora/tar.gz/$_commit"
-  aurora-7.3.6.patch.xz
+  aurora-7.3.7.patch.xz
   config
 )
-noextract=(aurora-7.3.6.patch.xz)
+noextract=(aurora-7.3.7.patch.xz)
 sha256sums=(
   '484de31daa9bb762e6e0a1d0cebc6f50d5ca596c2f805f58b560563d442de7eb'
-  'bc51f6de8aa52542e4a1023427559178af6b35045a39cde1d42663b9fe29355a'
+  'ce894de832d7742d572e5c5a62848806c91c37a4909ead94feaa2cea84a0a762'
   '653ac121b5a3a34356f10cc0c4aa3286f4e9be4a5927a5267efec0f3f38c1f41'
 )
 
@@ -29,8 +29,8 @@ export KBUILD_BUILD_HOST=archlinuxarm KBUILD_BUILD_USER=aurora
 
 prepare() {
   cd "$_srcname"
-  local patch_file="$srcdir/aurora-7.3.6.patch"
-  xz -dc "$srcdir/aurora-7.3.6.patch.xz" > "$patch_file"
+  local patch_file="$srcdir/aurora-7.3.7.patch"
+  xz -dc "$srcdir/aurora-7.3.7.patch.xz" > "$patch_file"
   git apply --check "$patch_file"
   git apply "$patch_file"
   rm "$patch_file"
