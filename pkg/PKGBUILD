@@ -1,0 +1,113 @@
+# Based on Asahi Alarm's linux-asahi PKGBUILD by Jos Dehaes and Matthias Kurz.
+pkgbase=linux-aurora
+pkgname=(linux-aurora linux-aurora-headers)
+pkgver=7.3.6
+pkgrel=1
+pkgdesc='Aurora kernel for Apple Silicon Asahi Arch Linux ARM'
+arch=(aarch64)
+url='https://github.com/omacom/linux-aurora'
+license=(GPL-2.0-only)
+makedepends=(bc bison clang cpio dtc flex git kmod libelf lld llvm openssl patch perl python rustup xz)
+options=(!strip !debug)
+_commit=c27570ea293657ea08f13ccb2ceac94fd3ade6bb
+_srcname="linux-aurora-$_commit"
+source=(
+  "$_srcname.tar.gz::https://codeload.github.com/omacom/linux-aurora/tar.gz/$_commit"
+  aurora-7.3.6.patch.xz
+  config
+)
+noextract=(aurora-7.3.6.patch.xz)
+sha256sums=(
+  '484de31daa9bb762e6e0a1d0cebc6f50d5ca596c2f805f58b560563d442de7eb'
+  '727cd522f2a377a65acd568f6afe0539eaa9555f57d5464218934f78d2ac864e'
+  '653ac121b5a3a34356f10cc0c4aa3286f4e9be4a5927a5267efec0f3f38c1f41'
+)
+
+export ARCH=arm64 LLVM=1 LOCALVERSION=
+export RUSTUP_TOOLCHAIN=1.99.1
+export KBUILD_BUILD_HOST=archlinuxarm KBUILD_BUILD_USER=aurora
+
+prepare() {
+  cd "$_srcname"
+  local patch_file="$srcdir/aurora-7.3.6.patch"
+  xz -dc "$srcdir/aurora-7.3.6.patch.xz" > "$patch_file"
+  git apply --check "$patch_file"
+  git apply "$patch_file"
+  rm "$patch_file"
+  test "$(make -s kernelversion)" = "$pkgver"
+
+  if ! python3 tools/aurora-bindgen/build.py; then
+    if [[ -f tools/aurora-bindgen/build/build.log ]]; then
+      tail -n 100 tools/aurora-bindgen/build/build.log
+    fi
+    return 1
+  fi
+  make rustavailable
+
+  echo "-$pkgrel" > localversion.10-pkgrel
+  mkdir -p build
+  scripts/kconfig/merge_config.sh -m -O build "$srcdir/config" arch/arm64/configs/asahi.config
+  scripts/config --file build/.config --set-str LOCALVERSION '-aurora-ARCH' \
+    --disable LOCALVERSION_AUTO --disable DEBUG_INFO_DWARF5 --enable DEBUG_INFO_NONE
+  make O="$PWD/build" olddefconfig
+
+  local setting
+  for setting in CONFIG_ARCH_APPLE=y CONFIG_ARM64_16K_PAGES=y CONFIG_ARM64_USER4K_EXPERIMENTAL=y \
+    CONFIG_EFI_STUB=y CONFIG_MODULES=y CONFIG_RUST=y CONFIG_DRM_ASAHI=m CONFIG_DRM_APPLE=m; do
+    if ! grep -Fx "$setting" build/.config; then
+      echo "Required kernel configuration was dropped: $setting" >&2
+      return 1
+    fi
+  done
+  make O="$PWD/build" prepare
+  make -s O="$PWD/build" kernelrelease > build/version
+  test "$(<build/version)" = "$pkgver-$pkgrel-aurora-ARCH"
+}
+
+build() {
+  cd "$_srcname"
+  make O="$PWD/build" -j"${AURORA_JOBS:-$(nproc)}" Image modules dtbs
+}
+
+package_linux-aurora() {
+  depends=(coreutils kmod initramfs 'm1n1>=1.9.9')
+  optdepends=('linux-firmware: firmware for additional devices')
+  provides=("linux=$pkgver" WIREGUARD-MODULE)
+  cd "$_srcname"
+
+  local output="$PWD/build"
+  local modules="$pkgdir/usr/lib/modules/$(<"$output/version")"
+  install -Dm644 "$output/arch/arm64/boot/Image" "$modules/vmlinuz"
+  printf '%s\n' "$pkgbase" | install -Dm644 /dev/stdin "$modules/pkgbase"
+  make O="$output" INSTALL_MOD_PATH="$pkgdir/usr" INSTALL_MOD_STRIP=1 modules_install
+  install -Dm644 -t "$modules/dtbs" "$output"/arch/arm64/boot/dts/apple/*.dtb
+  rm -f "$modules"/{source,build}
+}
+
+package_linux-aurora-headers() {
+  pkgdesc='Headers and build tools for the Asahi Arch Linux ARM Aurora kernel'
+  cd "$_srcname"
+
+  local output="$PWD/build"
+  local headers="$pkgdir/usr/lib/modules/$(<"$output/version")/build"
+  install -Dm644 -t "$headers" "$output"/{.config,Module.symvers,System.map,vmlinux} Makefile localversion.*
+  install -Dm644 kernel/Makefile "$headers/kernel/Makefile"
+  install -Dm644 arch/arm64/Makefile "$headers/arch/arm64/Makefile"
+  install -Dm644 "$output/arch/arm64/kernel/asm-offsets.s" "$headers/arch/arm64/kernel/asm-offsets.s"
+  cp -a -t "$headers" include scripts
+  cp -a -t "$headers" "$output"/{include,scripts}
+  cp -a -t "$headers/arch/arm64" arch/arm64/include "$output/arch/arm64/include"
+
+  local dir
+  for dir in drivers/md net/mac80211 drivers/media/{i2c,usb/dvb-usb,dvb-frontends,tuners} \
+    drivers/iio/common/hid-sensors; do
+    install -Dm644 -t "$headers/$dir" "$dir"/*.h
+  done
+  find . -path './build' -prune -o -path './tools/aurora-bindgen/build' -prune -o \
+    -type f -name 'Kconfig*' -exec install -Dm644 {} "$headers/{}" \;
+  make O="$output" INSTALL_MOD_PATH="$pkgdir/usr" vdso_install link=
+  find -L "$headers" -type l -delete
+  find "$headers" -type f \( -name '*.o' -o -name '*.cmd' \) -delete
+  install -d "$pkgdir/usr/src"
+  ln -sr "$headers" "$pkgdir/usr/src/$pkgbase"
+}
