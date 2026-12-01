@@ -1,7 +1,7 @@
-# Aurora 7.3.6 for Asahi Arch Linux ARM
+# Aurora 7.3.7 for Asahi Arch Linux ARM
 
 This build kit combines Omacom's `carry/aurora-7.3` kernel at
-`c27570ea293657ea08f13ccb2ceac94fd3ade6bb` with the Linux 7.3.6 stable
+`c27570ea293657ea08f13ccb2ceac94fd3ade6bb` with the Linux 7.3.7 stable
 update. GitHub Actions builds installable ARM64 packages from the pinned
 source and the included port patch. The configuration combines the
 [Asahi Alarm kernel config](https://github.com/asahi-alarm/PKGBUILDs/tree/382f65b37a307af13b41313427fca002e665862f/linux-asahi)
@@ -14,9 +14,9 @@ DWARF debug info and BTF are disabled to reduce runner disk usage.
 1. Extract this ZIP into the root of a repository you control. Include the
    hidden `.github` directory when you commit the files.
 2. Push to the repository's default branch. Open **Actions → Build Aurora
-   7.3.6 for Asahi Arch → Run workflow**.
+   7.3.7 for Asahi Arch → Run workflow**.
 3. After a successful run, download and unzip
-   **aurora-7.3.6-asahi-arch-aarch64** from the run's **Artifacts** section.
+   **aurora-7.3.7-asahi-arch-aarch64** from the run's **Artifacts** section.
 
 The workflow runs on GitHub's native `ubuntu-24.04-arm` runner and verifies
 the signature of the Arch Linux ARM build environment. It uses LLVM,
@@ -27,10 +27,10 @@ to accommodate the runner. Package signature verification remains enabled.
 
 ### Build outputs
 
-- `linux-aurora-7.3.6-3-aarch64.pkg.tar.zst` contains the kernel, modules,
+- `linux-aurora-7.3.7-1-aarch64.pkg.tar.zst` contains the kernel, modules,
   and all 138 Apple DTBs listed in the patched Aurora source.
 - `APPLE-DTBS.txt` lists every DTB verified inside the kernel package.
-- `linux-aurora-headers-7.3.6-3-aarch64.pkg.tar.zst` contains the matching
+- `linux-aurora-headers-7.3.7-1-aarch64.pkg.tar.zst` contains the matching
   build headers and tools.
 - `SHA256SUMS` covers both packages and the DTB list.
 
@@ -63,8 +63,8 @@ From the extracted artifact directory:
 
 ```bash
 sha256sum -c SHA256SUMS
-sudo pacman -U ./linux-aurora-7.3.6-3-aarch64.pkg.tar.zst \
-  ./linux-aurora-headers-7.3.6-3-aarch64.pkg.tar.zst
+sudo pacman -U ./linux-aurora-7.3.7-1-aarch64.pkg.tar.zst \
+  ./linux-aurora-headers-7.3.7-1-aarch64.pkg.tar.zst
 ```
 
 On standard mkinitcpio setups, the pacman hook generates the Aurora initramfs
@@ -77,7 +77,7 @@ setup, regenerate its menu after installation:
 sudo grub-mkconfig -o /boot/grub/grub.cfg
 ```
 
-Select the Aurora entry and check `uname -r` for `7.3.6-3-aurora-ARCH`.
+Select the Aurora entry and check `uname -r` for `7.3.7-1-aurora-ARCH`.
 If it fails to start, select your previous kernel from the boot menu.
 Once booted into that kernel, you can remove the Aurora packages with
 `sudo pacman -R linux-aurora linux-aurora-headers` and regenerate the GRUB menu.
@@ -89,14 +89,12 @@ This kit provides a kernel and headers.
 
 ## Source update
 
-The package applies `pkg/aurora-7.3.6.patch.xz` to the pinned Omacom source.
-The patch was produced by a three-way merge with the Linux `v7.3` tree
-(`c03c1a14507dfaf8b856c2608f9ac216021fc222`) as the base and the stable
-`v7.3.6` tree (`1a0388846138eda9f6eb4258ff227a223afc2f52`) as the other
-side. Conflicts were resolved in both Apple-specific code and shared
-subsystems. The patch applies cleanly to the downloaded Omacom archive,
-and Kbuild reports version 7.3.6. Local ARM64 cross-checks compiled the
-Apple device trees and affected C files, and linked the Aurora GPU, Apple
-SEP and T8152 audio driver objects. The five Apple AOP sensor drivers also
-passed a local ARM64 compile after updating the motion driver’s IRQ binding. The native package build and a hardware
-boot still require verification.
+The patch applies to the pinned Omacom source. It layers Linux `v7.3.7`
+(`c75c928bb4af01748aa107d9fb254e7ac79c49a9`) over the Aurora 7.3.6 port,
+including the earlier Apple AOP motion driver fix. The stable update touched
+two sections already modified by Aurora. The merge retains Aurora's USB
+gadget suspend guard and its Apple MCA clock-selection behavior.
+
+Local verification applied the full patch to a fresh archive, checked all
+138 Apple DTB targets, and compiled selected ARM64 components. The complete
+GitHub Actions package build and on-device boot still require verification.
