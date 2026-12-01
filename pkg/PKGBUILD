@@ -2,7 +2,7 @@
 pkgbase=linux-aurora
 pkgname=(linux-aurora linux-aurora-headers)
 pkgver=7.3.6
-pkgrel=1
+pkgrel=2
 pkgdesc='Aurora kernel for Apple Silicon Asahi Arch Linux ARM'
 arch=(aarch64)
 url='https://github.com/omacom/linux-aurora'
@@ -48,17 +48,24 @@ prepare() {
   mkdir -p build
   scripts/kconfig/merge_config.sh -m -O build "$srcdir/config" arch/arm64/configs/asahi.config
   scripts/config --file build/.config --set-str LOCALVERSION '-aurora-ARCH' \
-    --disable LOCALVERSION_AUTO --disable DEBUG_INFO_DWARF5 --enable DEBUG_INFO_NONE
+    --disable LOCALVERSION_AUTO --disable DEBUG_INFO_DWARF5 --enable DEBUG_INFO_NONE \
+    --module EDAC
   make O="$PWD/build" olddefconfig
 
-  local setting
-  for setting in CONFIG_ARCH_APPLE=y CONFIG_ARM64_16K_PAGES=y CONFIG_ARM64_USER4K_EXPERIMENTAL=y \
-    CONFIG_EFI_STUB=y CONFIG_MODULES=y CONFIG_RUST=y CONFIG_DRM_ASAHI=m CONFIG_DRM_APPLE=m; do
-    if ! grep -Fx "$setting" build/.config; then
-      echo "Required kernel configuration was dropped: $setting" >&2
-      return 1
-    fi
-  done
+  # A missing dependency can silently drop an Apple driver during olddefconfig.
+  awk -F= '
+    FNR == NR {
+      if ($1 ~ /^CONFIG_[A-Z0-9_]+$/) resolved[$1] = $2
+      next
+    }
+    /^CONFIG_[A-Z0-9_]+=[ym]$/ && resolved[$1] != $2 {
+      print "Required Apple kernel setting was not retained: " $0 > "/dev/stderr"
+      failed = 1
+    }
+    END { exit failed }
+  ' build/.config arch/arm64/configs/asahi.config
+  grep -Fx CONFIG_EFI_STUB=y build/.config
+  grep -Fx CONFIG_MODULES=y build/.config
   make O="$PWD/build" prepare
   make -s O="$PWD/build" kernelrelease > build/version
   test "$(<build/version)" = "$pkgver-$pkgrel-aurora-ARCH"
