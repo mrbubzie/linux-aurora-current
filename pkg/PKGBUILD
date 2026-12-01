@@ -2,7 +2,7 @@
 pkgbase=linux-aurora
 pkgname=(linux-aurora linux-aurora-headers)
 pkgver=7.3.6
-pkgrel=2
+pkgrel=3
 pkgdesc='Aurora kernel for Apple Silicon Asahi Arch Linux ARM'
 arch=(aarch64)
 url='https://github.com/omacom/linux-aurora'
@@ -19,7 +19,7 @@ source=(
 noextract=(aurora-7.3.6.patch.xz)
 sha256sums=(
   '484de31daa9bb762e6e0a1d0cebc6f50d5ca596c2f805f58b560563d442de7eb'
-  '727cd522f2a377a65acd568f6afe0539eaa9555f57d5464218934f78d2ac864e'
+  'bc51f6de8aa52542e4a1023427559178af6b35045a39cde1d42663b9fe29355a'
   '653ac121b5a3a34356f10cc0c4aa3286f4e9be4a5927a5267efec0f3f38c1f41'
 )
 
