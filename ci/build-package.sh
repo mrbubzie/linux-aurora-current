@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-cp /kit/pkg/{PKGBUILD,config,aurora-7.3.7.patch.xz} /work/
+cp /kit/pkg/{PKGBUILD,config} /work/
 cd /work
 rustup toolchain install 1.99.1 --profile minimal --component rust-src --component rustfmt
 export PKGDEST=/output
@@ -11,14 +11,14 @@ makepkg --config /work/makepkg.conf --noconfirm --log
 
 cd /output
 shopt -s nullglob
-kernel=(linux-aurora-7.3.7-*-aarch64.pkg.tar.zst)
-headers=(linux-aurora-headers-7.3.7-*-aarch64.pkg.tar.zst)
+kernel=(linux-aurora-7.3.0.aurora.20261129-*-aarch64.pkg.tar.zst)
+headers=(linux-aurora-headers-7.3.0.aurora.20261129-*-aarch64.pkg.tar.zst)
 test "${#kernel[@]}" = 1
 test "${#headers[@]}" = 1
 bsdtar -tf "${kernel[0]}" > /work/kernel-files
 bsdtar -tf "${headers[0]}" > /work/headers-files
 
-kernel_image=$(grep -E '^usr/lib/modules/7\.3\.7-[0-9]+-aurora-ARCH/vmlinuz$' /work/kernel-files)
+kernel_image=$(grep -E '^usr/lib/modules/7\.3\.0-[0-9]+-aurora-ARCH/vmlinuz$' /work/kernel-files)
 module_dir=${kernel_image%/vmlinuz}
 awk -v prefix="$module_dir/dtbs/" '
   index($0, prefix) == 1 && /\.dtb$/ { print substr($0, length(prefix) + 1) }
