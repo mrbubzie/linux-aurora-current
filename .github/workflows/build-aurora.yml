@@ -59,6 +59,7 @@ jobs:
           name: aurora-7.3.6-asahi-arch-aarch64
           path: |
             output/*.pkg.tar.zst
+            output/APPLE-DTBS.txt
             output/SHA256SUMS
           if-no-files-found: error
           compression-level: 0
