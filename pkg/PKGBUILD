@@ -1,7 +1,8 @@
 # Based on Asahi Alarm's linux-asahi PKGBUILD by Jos Dehaes and Matthias Kurz.
 pkgbase=linux-aurora
 pkgname=(linux-aurora linux-aurora-headers)
-pkgver=7.3.7
+pkgver=7.3.0.aurora.20261129
+_kernelver=7.3.0
 pkgrel=1
 pkgdesc='Aurora kernel for Apple Silicon Asahi Arch Linux ARM'
 arch=(aarch64)
@@ -13,13 +14,10 @@ _commit=c27570ea293657ea08f13ccb2ceac94fd3ade6bb
 _srcname="linux-aurora-$_commit"
 source=(
   "$_srcname.tar.gz::https://codeload.github.com/omacom/linux-aurora/tar.gz/$_commit"
-  aurora-7.3.7.patch.xz
   config
 )
-noextract=(aurora-7.3.7.patch.xz)
 sha256sums=(
   '484de31daa9bb762e6e0a1d0cebc6f50d5ca596c2f805f58b560563d442de7eb'
-  'ce894de832d7742d572e5c5a62848806c91c37a4909ead94feaa2cea84a0a762'
   '653ac121b5a3a34356f10cc0c4aa3286f4e9be4a5927a5267efec0f3f38c1f41'
 )
 
@@ -29,12 +27,7 @@ export KBUILD_BUILD_HOST=archlinuxarm KBUILD_BUILD_USER=aurora
 
 prepare() {
   cd "$_srcname"
-  local patch_file="$srcdir/aurora-7.3.7.patch"
-  xz -dc "$srcdir/aurora-7.3.7.patch.xz" > "$patch_file"
-  git apply --check "$patch_file"
-  git apply "$patch_file"
-  rm "$patch_file"
-  test "$(make -s kernelversion)" = "$pkgver"
+  test "$(make -s kernelversion)" = "$_kernelver"
 
   if ! python3 tools/aurora-bindgen/build.py; then
     if [[ -f tools/aurora-bindgen/build/build.log ]]; then
@@ -68,7 +61,7 @@ prepare() {
   grep -Fx CONFIG_MODULES=y build/.config
   make O="$PWD/build" prepare
   make -s O="$PWD/build" kernelrelease > build/version
-  test "$(<build/version)" = "$pkgver-$pkgrel-aurora-ARCH"
+  test "$(<build/version)" = "$_kernelver-$pkgrel-aurora-ARCH"
 }
 
 build() {
@@ -77,9 +70,9 @@ build() {
 }
 
 package_linux-aurora() {
-  depends=(coreutils kmod initramfs 'm1n1>=1.9.9')
+  depends=(coreutils kmod initramfs)
   optdepends=('linux-firmware: firmware for additional devices')
-  provides=("linux=$pkgver" WIREGUARD-MODULE)
+  provides=("linux=$_kernelver" WIREGUARD-MODULE)
   cd "$_srcname"
 
   local output="$PWD/build"
