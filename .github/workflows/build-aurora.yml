@@ -1,0 +1,72 @@
+name: Build Aurora 7.3.6 for Asahi Arch
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 300
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Import signed Arch Linux ARM root filesystem
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = aarch64
+
+          export GNUPGHOME
+          GNUPGHOME="$(mktemp -d)"
+          trap 'rm -rf "$GNUPGHOME" "$RUNNER_TEMP/aurora-alarm.tar.gz" "$RUNNER_TEMP/aurora-alarm.sig"' EXIT
+
+          mirror=https://mirror.math.princeton.edu/pub/archlinuxarm/os
+          archive=ArchLinuxARM-aarch64-latest.tar.gz
+
+          curl --fail --location --retry 3 \
+            "$mirror/$archive" -o "$RUNNER_TEMP/aurora-alarm.tar.gz"
+          curl --fail --location --retry 3 \
+            "$mirror/$archive.sig" -o "$RUNNER_TEMP/aurora-alarm.sig"
+
+          gpg --batch --import ci/archlinuxarm-build-key.asc
+          gpg --batch --verify \
+            "$RUNNER_TEMP/aurora-alarm.sig" "$RUNNER_TEMP/aurora-alarm.tar.gz"
+
+          docker import --platform linux/arm64 \
+            "$RUNNER_TEMP/aurora-alarm.tar.gz" aurora-alarm:build
+
+      - name: Build and inspect pacman packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p output
+
+          docker run --rm --platform linux/arm64 \
+            --mount "type=bind,source=$GITHUB_WORKSPACE,target=/kit,readonly" \
+            --mount "type=bind,source=$GITHUB_WORKSPACE/output,target=/output" \
+            aurora-alarm:build /bin/bash /kit/ci/container-build.sh \
+            2>&1 | tee build.log
+
+      - name: Upload kernel and headers
+        uses: actions/upload-artifact@v6
+        with:
+          name: aurora-7.3.6-asahi-arch-aarch64
+          path: |
+            output/*.pkg.tar.zst
+            output/SHA256SUMS
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: aurora-7.3.6-build-log
+          path: build.log
+          if-no-files-found: ignore
